@@ -3,6 +3,11 @@
 All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version follows
 [Semantic Versioning](https://semver.org/).
+## [Unreleased]
+
+### Changed
+
+- CI now tests Python 3.14 and 3.15, and runs the test suite on macOS and Windows. Added 3.14 and 3.15 classifiers.
 
 ## [0.1.0] - 2026-12-13
 
