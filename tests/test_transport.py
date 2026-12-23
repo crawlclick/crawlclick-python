@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import io
+import ssl
 import threading
+import urllib.request
+import urllib.response
 from collections.abc import Iterator
+from email.message import Message
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -70,3 +77,63 @@ def test_headers_are_case_insensitive_and_retry_after_is_lenient() -> None:
     assert h["RETRY-AFTER"].startswith("Wed") and "Retry-after" in h
     assert retry_after_seconds(h) == 0.0
     assert retry_after_seconds(Headers({"Retry-After": "-4"})) == 0.0
+
+
+@pytest.mark.parametrize("follow_redirects", [True, False])
+def test_https_uses_supplied_context_for_every_request(
+    monkeypatch: pytest.MonkeyPatch, follow_redirects: bool
+) -> None:
+    context = ssl.create_default_context()
+    contexts = []
+
+    def do_open(
+        self: object, http_class: object, request: urllib.request.Request, **kwargs: object
+    ) -> urllib.response.addinfourl:
+        contexts.append(kwargs["context"])
+        headers = Message()
+        headers["Location"] = "/final"
+        status = 302 if request.full_url.endswith("/redirect") else 200
+        response = urllib.response.addinfourl(io.BytesIO(b"ok"), headers, request.full_url, status)
+        response.msg = "Found" if status == 302 else "OK"
+        return response
+
+    monkeypatch.setattr(urllib.request.HTTPSHandler, "do_open", do_open)
+    transport = UrllibTransport(ssl_context=context)
+    for _ in range(2):
+        response = transport(
+            HttpRequest("GET", "https://example.test/redirect", follow_redirects=follow_redirects)
+        )
+        assert response.status == (200 if follow_redirects else 302)
+        assert response.body == b"ok"
+    assert contexts == [context] * (4 if follow_redirects else 2)
+    assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
+
+
+def test_cafile_builds_a_verifying_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    context = ssl.create_default_context()
+    create_context = Mock(return_value=context)
+    monkeypatch.setattr(ssl, "create_default_context", create_context)
+    transport = UrllibTransport(cafile="private-ca.pem")
+    create_context.assert_called_once_with(cafile="private-ca.pem")
+    # Verify that the generated context is passed to HTTPS as well.
+    contexts = []
+
+    def do_open(self: object, *args: object, **kwargs: object) -> urllib.response.addinfourl:
+        contexts.append(kwargs["context"])
+        response = urllib.response.addinfourl(io.BytesIO(b"ok"), Message(), "https://example.test/", 200)
+        response.msg = "OK"
+        return response
+
+    monkeypatch.setattr(urllib.request.HTTPSHandler, "do_open", do_open)
+    transport(HttpRequest("GET", "https://example.test/"))
+    assert contexts == [context]
+
+
+def test_context_and_cafile_are_mutually_exclusive() -> None:
+    with pytest.raises(ValueError, match="ssl_context and cafile are mutually exclusive"):
+        UrllibTransport(ssl_context=ssl.create_default_context(), cafile="private-ca.pem")
+
+
+def test_missing_cafile_fails_during_setup(tmp_path: Path) -> None:
+    with pytest.raises(OSError):
+        UrllibTransport(cafile=str(tmp_path / "missing-ca.pem"))
