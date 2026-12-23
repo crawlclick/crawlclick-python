@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ __all__ = [
     "ReceiptOutcome",
     "ServeLog",
     "generate_receipt_key",
+    "is_valid_key_id",
     "jsonl_serve_log",
     "load_receipt_key",
     "public_key_of",
@@ -85,6 +87,11 @@ class ReceiptKeyPair:
 
     def __repr__(self) -> str:  # never print the seed by accident
         return f"ReceiptKeyPair(seed=<redacted>, public_key={self.public_key!r})"
+
+
+def is_valid_key_id(key_id: str) -> bool:
+    """True for a receipt key id: 1-64 ASCII letters, digits, dots, underscores or hyphens."""
+    return re.fullmatch(r"[A-Za-z0-9._-]{1,64}", key_id) is not None
 
 
 def load_receipt_key(seed: str | bytes | Ed25519PrivateKey) -> Ed25519PrivateKey:
@@ -230,10 +237,13 @@ class PartnerClient:
             raise ValueError("base_url is required")
         if not partner_key:
             raise ValueError("partner_key is required")
+        receipt_key_id = receipt_key_id.strip()
+        if not is_valid_key_id(receipt_key_id):
+            raise ValueError("receipt_key_id must be 1-64 of A-Z a-z 0-9 . _ -")
         self.base_url = base_url.strip().rstrip("/")
         self._partner_key = partner_key.strip()
         self._receipt_key = load_receipt_key(receipt_key)
-        self.receipt_key_id = receipt_key_id.strip()
+        self.receipt_key_id = receipt_key_id
         self.decide_timeout_s = decide_timeout_s
         self.receipt_timeout_s = receipt_timeout_s
         self._log = serve_log or (lambda entry: None)
