@@ -343,7 +343,7 @@ class PartnerClient:
             try:
                 response = self._post("/v1/decide/receipts", payload, self.receipt_timeout_s)
                 status, text = response.status, response.text()
-                retry_after = retry_after_seconds(response.headers)
+                retry_after = retry_after_seconds(response.headers, now=self._clock)
             except TransportError as error:
                 text = repr(error)  # it may not have arrived: the same receipt is safe to resend
             self._log(

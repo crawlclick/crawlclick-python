@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from email.utils import formatdate
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -203,6 +204,16 @@ def test_confirm_gives_up_30_seconds_before_expiry() -> None:
     assert client(fake, clock).confirm(fill) == "gave_up"
     assert clock.sleeps == [1.0, 2.0]
     assert len(fake.requests) == 3
+
+
+def test_confirm_honours_retry_after_date() -> None:
+    clock = FakeClock()
+    retry_at = formatdate(clock() + 10, usegmt=True)
+    fake = FakeTransport(
+        [response(503, headers={"Retry-After": retry_at}), response(202, {"recorded": True})]
+    )
+    assert client(fake, clock).confirm(Fill.from_json(FILL)) == "recorded"
+    assert clock.sleeps == [10.0]
 
 
 def test_confirm_backoff_caps_at_60_seconds() -> None:

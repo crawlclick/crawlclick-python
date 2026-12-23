@@ -5,6 +5,10 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
+### Fixed
+
+- `Retry-After` given as an HTTP date is honoured by `confirm` and `report` (#14).
+
 ### Changed
 
 - CI now tests Python 3.14 and 3.15, and runs the test suite on macOS and Windows. Added 3.14 and 3.15 classifiers.
