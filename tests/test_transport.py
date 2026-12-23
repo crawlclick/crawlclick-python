@@ -65,6 +65,11 @@ def test_no_response_raises_transport_error() -> None:
         UrllibTransport()(HttpRequest("GET", "http://127.0.0.1:9/", timeout=2))
 
 
+@pytest.mark.parametrize("value", ["inf", "nan"])
+def test_non_finite_retry_after_is_ignored(value: str) -> None:
+    assert retry_after_seconds(Headers({"Retry-After": value})) == 0.0
+
+
 def test_headers_are_case_insensitive_and_retry_after_is_lenient() -> None:
     h = Headers([("Retry-After", "Wed, 21 Oct 2026 07:28:00 GMT"), ("retry-after", "5")])
     assert h["RETRY-AFTER"].startswith("Wed") and "Retry-after" in h

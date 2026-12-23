@@ -123,6 +123,14 @@ def test_gives_up_after_five_attempts() -> None:
     assert len(fake.requests) == 5 and len(clock.sleeps) == 4
 
 
+@pytest.mark.parametrize(("header", "delay"), [("inf", 1.0), ("86400", 60.0)])
+def test_retry_after_is_bounded(header: str, delay: float) -> None:
+    clock = FakeClock()
+    fake = FakeTransport([response(429, "", {"Retry-After": header}), response(202, {"status": "accepted"})])
+    assert client(fake, clock).report(CLICK) == "accepted"
+    assert clock.sleeps == [delay]
+
+
 def test_retry_after_longer_than_backoff_wins() -> None:
     clock = FakeClock()
     fake = FakeTransport([response(429, "", {"Retry-After": "30"}), response(202, {"status": "pending"})])
