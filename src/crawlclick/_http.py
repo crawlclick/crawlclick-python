@@ -13,6 +13,7 @@ The contract a transport must keep, because the retry rules depend on it:
 
 from __future__ import annotations
 
+import math
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
@@ -112,4 +113,4 @@ def retry_after_seconds(headers: Headers) -> float:
         value = float(headers.get("retry-after", "0") or 0)
     except ValueError:
         return 0.0
-    return value if value > 0 else 0.0
+    return value if math.isfinite(value) and value > 0 else 0.0

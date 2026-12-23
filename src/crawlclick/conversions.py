@@ -44,6 +44,7 @@ __all__ = [
 DEFAULT_BASE_URL = "https://api.crawlclick.com"
 CLICK_PARAM = "cc_click"
 MAX_ATTEMPTS = 5
+MAX_RETRY_DELAY_S = 60.0
 TIMEOUT_S = 10.0
 _CLICK = re.compile(r"^[0-9a-fA-F]{32}$")
 
@@ -188,7 +189,8 @@ class ConversionsClient:
                 last = f"{response.status} {text}".strip()
                 retry_after = retry_after_seconds(response.headers)
             if attempt + 1 < self.max_attempts:
-                self._sleep(max(2**attempt + self._jitter() / 4, retry_after))
+                delay = max(2**attempt + self._jitter() / 4, retry_after)
+                self._sleep(min(delay, MAX_RETRY_DELAY_S))
         raise ConversionNotDelivered(f"conversion not delivered after {self.max_attempts} attempts: {last}")
 
 
