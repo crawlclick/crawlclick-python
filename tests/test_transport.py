@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -68,5 +69,10 @@ def test_no_response_raises_transport_error() -> None:
 def test_headers_are_case_insensitive_and_retry_after_is_lenient() -> None:
     h = Headers([("Retry-After", "Wed, 21 Oct 2026 07:28:00 GMT"), ("retry-after", "5")])
     assert h["RETRY-AFTER"].startswith("Wed") and "Retry-after" in h
-    assert retry_after_seconds(h) == 0.0
+    base = datetime(2026, 10, 21, 7, 27, 50, tzinfo=timezone.utc).timestamp()
+    assert retry_after_seconds(h, now=lambda: base) == 10.0
+    assert retry_after_seconds(h, now=lambda: base + 15) == 0.0
+    legacy = Headers({"Retry-After": "Wed Oct 21 07:28:00 2026"})
+    assert retry_after_seconds(legacy, now=lambda: base) == 10.0
+    assert retry_after_seconds(Headers({"Retry-After": "soon"})) == 0.0
     assert retry_after_seconds(Headers({"Retry-After": "-4"})) == 0.0

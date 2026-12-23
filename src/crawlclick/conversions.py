@@ -108,7 +108,7 @@ def capture_click_id(source: str | Mapping[str, Any]) -> str | None:
 
 
 class ConversionsClient:
-    """Report conversions with a ``cck_…`` key. ``transport``, ``sleep`` and ``jitter`` are
+    """Report conversions with a ``cck_…`` key. ``transport``, ``sleep``, ``jitter`` and ``clock`` are
     injectable for tests."""
 
     def __init__(
@@ -121,6 +121,7 @@ class ConversionsClient:
         transport: Transport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[], float] = random.random,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         if not conversion_key:
             raise ValueError("conversion_key is required")
@@ -131,6 +132,7 @@ class ConversionsClient:
         self._transport = transport or default_transport()
         self._sleep = sleep
         self._jitter = jitter
+        self._clock = clock
 
     def __repr__(self) -> str:
         return f"ConversionsClient(base_url={self.base_url!r})"
@@ -186,7 +188,7 @@ class ConversionsClient:
                         response.status, _str(parsed.get("code")), _str(parsed.get("error")), text
                     )
                 last = f"{response.status} {text}".strip()
-                retry_after = retry_after_seconds(response.headers)
+                retry_after = retry_after_seconds(response.headers, now=self._clock)
             if attempt + 1 < self.max_attempts:
                 self._sleep(max(2**attempt + self._jitter() / 4, retry_after))
         raise ConversionNotDelivered(f"conversion not delivered after {self.max_attempts} attempts: {last}")

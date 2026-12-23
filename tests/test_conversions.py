@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from email.utils import formatdate
 
 import pytest
 
@@ -20,7 +21,9 @@ CLICK = "3f9a0c4e1b7d42a8966e05c3d1f8ab27"
 
 def client(fake: FakeTransport, clock: FakeClock | None = None) -> ConversionsClient:
     clock = clock or FakeClock()
-    return ConversionsClient(conversion_key="cck_test", transport=fake, sleep=clock.sleep, jitter=lambda: 0.0)
+    return ConversionsClient(
+        conversion_key="cck_test", transport=fake, sleep=clock.sleep, jitter=lambda: 0.0, clock=clock
+    )
 
 
 @pytest.mark.parametrize(
@@ -128,6 +131,14 @@ def test_retry_after_longer_than_backoff_wins() -> None:
     fake = FakeTransport([response(429, "", {"Retry-After": "30"}), response(202, {"status": "pending"})])
     assert client(fake, clock).report(CLICK) == "pending"
     assert clock.sleeps == [30]
+
+
+def test_report_honours_retry_after_date() -> None:
+    clock = FakeClock()
+    retry_at = formatdate(clock() + 10, usegmt=True)
+    fake = FakeTransport([response(429, "", {"Retry-After": retry_at}), response(202, {"status": "pending"})])
+    assert client(fake, clock).report(CLICK) == "pending"
+    assert clock.sleeps == [10.0]
 
 
 def test_invalid_click_id_is_not_sent() -> None:

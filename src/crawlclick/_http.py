@@ -13,10 +13,13 @@ The contract a transport must keep, because the retry rules depend on it:
 
 from __future__ import annotations
 
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 
 USER_AGENT = "crawlclick-python/0.1.0 (+https://github.com/crawlclick/crawlclick-python)"
 
@@ -106,10 +109,19 @@ def default_transport() -> Transport:
     return UrllibTransport()
 
 
-def retry_after_seconds(headers: Headers) -> float:
-    """``Retry-After`` in seconds; an absent, negative or HTTP-date value counts as 0."""
-    try:
-        value = float(headers.get("retry-after", "0") or 0)
-    except ValueError:
+def retry_after_seconds(headers: Headers, now: Callable[[], float] = time.time) -> float:
+    """Return the remaining delay from a Retry-After value in seconds or as an HTTP date."""
+    header = headers.get("retry-after", "")
+    if not header.strip():
         return 0.0
+    try:
+        value = float(header)
+    except ValueError:
+        try:
+            date = parsedate_to_datetime(header)
+        except (ValueError, OverflowError):
+            return 0.0
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        value = date.timestamp() - now()
     return value if value > 0 else 0.0
