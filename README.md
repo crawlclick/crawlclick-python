@@ -158,6 +158,56 @@ The route is idempotent per click id, so the client retries network errors, `429
 and raises `ConversionRefused` for `400`/`401`. See
 [Conversion postback](https://docs.crawlclick.com/advertisers/conversions/).
 
+## Proxies and private CAs
+
+The standard-library transport uses urllib's proxy handling: set `HTTPS_PROXY` (or `https_proxy`)
+for HTTPS requests, `HTTP_PROXY` for HTTP requests, and `NO_PROXY` for hosts that bypass the proxy.
+Default TLS trust follows Python/OpenSSL settings, including `SSL_CERT_FILE` and `SSL_CERT_DIR`.
+
+For an explicit private CA bundle, pass `UrllibTransport(cafile="/path/to/private-ca.pem")` as a
+client's `transport=`. This creates a verifying default SSL context using that bundle. To customize
+trust or use a client certificate for mTLS, create the context yourself:
+
+```python
+import ssl
+from crawlclick import UrllibTransport
+from crawlclick.partner import PartnerClient
+
+context = ssl.create_default_context(cafile="/path/to/private-ca.pem")
+context.load_cert_chain("/path/to/client-cert.pem", "/path/to/client-key.pem")
+client = PartnerClient.from_env(transport=UrllibTransport(ssl_context=context))
+```
+
+Choose either `ssl_context` or `cafile`; supplying both raises `ValueError`. Without either option,
+TLS behavior stays unchanged. Custom contexts apply to every HTTPS request, including redirects.
+
+If your application already uses httpx (install it separately), adapt its synchronous client while
+preserving the transport contract. Keep the httpx client open for as long as the SDK client uses it:
+
+```python
+import httpx
+from crawlclick import Headers, HttpRequest, HttpResponse, TransportError
+
+http = httpx.Client()  # Honors proxy environment variables by default; close it when finished.
+
+
+def transport(request: HttpRequest) -> HttpResponse:
+    try:
+        response = http.request(
+            request.method,
+            request.url,
+            headers=request.headers,
+            content=request.body,
+            timeout=request.timeout,
+            follow_redirects=request.follow_redirects,
+        )
+    except httpx.RequestError as error:
+        raise TransportError(str(error)) from error
+    return HttpResponse(response.status_code, Headers(response.headers), response.content)
+```
+
+Pass `transport=transport` to the SDK client. HTTP error statuses are returned for the SDK to handle.
+
 ## Testing your own code
 
 Every client takes `transport=`: a callable from `HttpRequest` to `HttpResponse` that returns every

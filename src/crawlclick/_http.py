@@ -13,6 +13,7 @@ The contract a transport must keep, because the retry rules depend on it:
 
 from __future__ import annotations
 
+import ssl
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
@@ -82,16 +83,24 @@ class UrllibTransport:
     """The default transport: ``urllib.request``, standard library only.
 
     Redirects are followed (urllib bounds the hops) unless the request says otherwise.
+    Supply either ``ssl_context`` or ``cafile`` for custom HTTPS trust or client certificates.
+    With neither option, urllib's default TLS and proxy environment handling is unchanged.
     """
+
+    def __init__(self, ssl_context: ssl.SSLContext | None = None, cafile: str | None = None) -> None:
+        if ssl_context is not None and cafile is not None:
+            raise ValueError("ssl_context and cafile are mutually exclusive")
+        self._ssl_context = ssl.create_default_context(cafile=cafile) if cafile is not None else ssl_context
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
         headers = {"User-Agent": USER_AGENT, **dict(request.headers)}
         req = urllib.request.Request(request.url, data=request.body, method=request.method, headers=headers)
-        opener = (
-            urllib.request.build_opener()
-            if request.follow_redirects
-            else urllib.request.build_opener(_NoRedirect)
-        )
+        handlers: list[urllib.request.BaseHandler] = []
+        if self._ssl_context is not None:
+            handlers.append(urllib.request.HTTPSHandler(context=self._ssl_context))
+        if not request.follow_redirects:
+            handlers.append(_NoRedirect())
+        opener = urllib.request.build_opener(*handlers)
         try:
             with opener.open(req, timeout=request.timeout) as response:
                 return HttpResponse(response.status, Headers(response.headers.items()), response.read())

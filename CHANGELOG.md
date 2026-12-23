@@ -5,6 +5,11 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
+### Added
+
+- `UrllibTransport` accepts an SSL context or private CA bundle; document proxy settings and an
+  httpx transport adapter (#7).
+
 ### Changed
 
 - CI now tests Python 3.14 and 3.15, and runs the test suite on macOS and Windows. Added 3.14 and 3.15 classifiers.
