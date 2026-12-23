@@ -5,6 +5,10 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
+### Fixed
+
+- `PartnerClient.decide` returns `None` instead of raising when a custom transport throws an unexpected exception (#15).
+
 ### Changed
 
 - CI now tests Python 3.14 and 3.15, and runs the test suite on macOS and Windows. Added 3.14 and 3.15 classifiers.

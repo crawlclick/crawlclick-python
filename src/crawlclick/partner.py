@@ -288,7 +288,7 @@ class PartnerClient:
         payload = {k: v for k, v in payload.items() if v is not None}
         try:
             response = self._post("/v1/decide", payload, self.decide_timeout_s)
-        except TransportError as error:  # includes timeouts
+        except Exception as error:  # noqa: BLE001 - custom transports must not break the answer path
             self._log({"event": "decide_failed", "error": repr(error)})
             return None
         if response.status != 200:
