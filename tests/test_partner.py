@@ -132,6 +132,19 @@ def test_decide_transport_failure_is_no_placement() -> None:
     assert log[0]["event"] == "decide_failed"
 
 
+@pytest.mark.parametrize("error", [RuntimeError("boom"), ValueError("bad adapter"), OSError("offline")])
+def test_decide_unexpected_transport_failure_is_no_placement(error: Exception) -> None:
+    fake = FakeTransport([error])
+    clock = FakeClock()
+    log: list = []
+    assert client(fake, clock, log).decide(query="q") is None
+    assert len(fake.requests) == 1
+    assert clock.sleeps == []
+    assert len(log) == 1
+    assert log[0]["event"] == "decide_failed"
+    assert log[0]["error"] == repr(error)
+
+
 @pytest.mark.parametrize("body", ["not json", "[]", json.dumps({"filled": True})])
 def test_malformed_fill_is_no_placement(body: str) -> None:
     assert client(FakeTransport([response(200, body)]), log=[]).decide() is None
