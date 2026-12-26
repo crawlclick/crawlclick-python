@@ -5,6 +5,13 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
+### Added
+
+- `examples/fastapi_verify.py`: a pure ASGI middleware example for FastAPI/Starlette that verifies AI
+  crawler requests (claim, IP ranges, Web Bot Auth) and stores the verdict on
+  `request.state.crawlclick` without blocking; registry, ranges and keys load at start-up and refresh
+  hourly in the background. FastAPI/uvicorn stay example-only, not package dependencies.
+
 ### Changed
 
 - CI now tests Python 3.14 and 3.15, and runs the test suite on macOS and Windows. Added 3.14 and 3.15 classifiers.
