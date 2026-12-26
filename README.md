@@ -57,6 +57,11 @@ print(agent.id if agent else "-", result, agent.phase if agent else "")
 On refresh, pass the old object as `IpRanges.load(registry, previous=ranges)`: a vendor file that fails
 or comes back empty keeps the previous list, so a vendor outage never turns genuine crawlers into spoofs.
 
+For a web app, [examples/fastapi_verify.py](examples/fastapi_verify.py) is a drop-in ASGI middleware for
+FastAPI or Starlette: it loads the registry, ranges and keys at start-up, refreshes them hourly in the
+background, and stores `{claimed, ip_range, signature}` on `request.state.crawlclick` without ever
+blocking a request.
+
 ### Web Bot Auth (RFC 9421) signatures
 
 ```python
