@@ -12,6 +12,11 @@ All notable changes to this package are recorded here. The format follows
   `request.state.crawlclick` without blocking; registry, ranges and keys load at start-up and refresh
   hourly in the background. FastAPI/uvicorn stay example-only, not package dependencies.
 
+### Fixed
+
+- `PartnerClient` rejects an empty or malformed `receipt_key_id` when it is created; new
+  `is_valid_key_id` helper (#11).
+
 ### Changed
 
 - CI now tests Python 3.14 and 3.15, and runs the test suite on macOS and Windows. Added 3.14 and 3.15 classifiers.

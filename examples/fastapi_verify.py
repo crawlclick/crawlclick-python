@@ -34,8 +34,9 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from typing import Any
 
-from crawlclick.verify import IpRanges, KeyDirectory, Registry, load_registry, verify_request
 from fastapi import FastAPI, Request
+
+from crawlclick.verify import IpRanges, KeyDirectory, Registry, load_registry, verify_request
 
 logger = logging.getLogger(__name__)
 
