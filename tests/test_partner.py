@@ -11,6 +11,7 @@ from crawlclick.partner import (
     Fill,
     PartnerClient,
     generate_receipt_key,
+    is_valid_key_id,
     load_receipt_key,
     public_key_of,
     receipt_message,
@@ -213,6 +214,60 @@ def test_confirm_backoff_caps_at_60_seconds() -> None:
 
 
 # -- configuration -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("key_id", ["key-2026.01_a", "a", "a" * 64, "._-"])
+def test_valid_receipt_key_ids(key_id: str) -> None:
+    assert is_valid_key_id(key_id)
+    c = PartnerClient(
+        base_url=BASE,
+        partner_key="ccp_test",
+        receipt_key=ZERO_SEED,
+        receipt_key_id=key_id,
+        transport=FakeTransport(),
+    )
+    assert c.receipt_key_id == key_id
+
+
+@pytest.mark.parametrize("key_id", ["", " ", "has space", "a/b", "a" * 65, "é", "key\nextra"])
+def test_invalid_receipt_key_ids_fail_at_construction(key_id: str) -> None:
+    assert not is_valid_key_id(key_id)
+    with pytest.raises(ValueError) as exc_info:
+        PartnerClient(
+            base_url=BASE,
+            partner_key="ccp_test",
+            receipt_key=ZERO_SEED,
+            receipt_key_id=key_id,
+            transport=FakeTransport(),
+        )
+    assert str(exc_info.value) == "receipt_key_id must be 1-64 of A-Z a-z 0-9 . _ -"
+
+
+@pytest.mark.parametrize("key_id", [" key", "key ", "key\n"])
+def test_key_id_helper_requires_an_exact_match(key_id: str) -> None:
+    assert not is_valid_key_id(key_id)
+
+
+def test_receipt_key_id_preserves_constructor_whitespace_normalization() -> None:
+    c = PartnerClient(
+        base_url=BASE,
+        partner_key="ccp_test",
+        receipt_key=ZERO_SEED,
+        receipt_key_id=" key-2026.01_a ",
+        transport=FakeTransport(),
+    )
+    assert c.receipt_key_id == "key-2026.01_a"
+
+
+def test_from_env_rejects_malformed_receipt_key_id() -> None:
+    env = {
+        "CRAWLCLICK_DECISION_URL": BASE,
+        "CRAWLCLICK_PARTNER_KEY": "ccp_test",
+        "CRAWLCLICK_RECEIPT_KEY": ZERO_SEED,
+        "CRAWLCLICK_RECEIPT_KEY_ID": "a/b",
+    }
+    with pytest.raises(ValueError, match="receipt_key_id must be"):
+        PartnerClient.from_env(env, transport=FakeTransport())
 
 
 def test_from_env_reads_the_four_documented_variables() -> None:
