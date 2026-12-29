@@ -5,6 +5,8 @@ import base64
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from hypothesis import given
+from hypothesis import strategies as st
 
 from crawlclick._b64 import b64url_encode
 from crawlclick.verify import (
@@ -16,6 +18,7 @@ from crawlclick.verify import (
     verify_request,
     verify_signed_request,
 )
+from crawlclick.verify.web_bot_auth import _signature_bytes
 
 from .conftest import FakeTransport, response
 
@@ -221,3 +224,15 @@ def test_verify_request_claims_chatgpt_agent_by_signature_agent(registry: Regist
 def test_verify_request_without_a_claim(registry: Registry) -> None:
     headers = {"Host": "example.com", "User-Agent": BROWSER}
     assert verify_request("GET", "/", headers, registry, keys(), NOW)[0] is None
+
+
+@given(header=st.text())
+def test_parse_signature_input_never_raises(header: str) -> None:
+    result = parse_signature_input(header)
+    assert result is None or isinstance(result, dict)
+
+
+@given(header=st.text(), label=st.text())
+def test_signature_bytes_never_raises(header: str, label: str) -> None:
+    result = _signature_bytes(header, label)
+    assert result is None or isinstance(result, bytes)

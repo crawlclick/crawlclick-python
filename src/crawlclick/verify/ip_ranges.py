@@ -66,10 +66,13 @@ def parse_published(body: str | bytes) -> list[str]:
     if not isinstance(doc, dict):
         raise ValueError("not a published range list")
     cidrs: list[str] = []
-    for p in doc.get("prefixes", []) or []:
+    prefixes = doc.get("prefixes")
+    for p in prefixes if isinstance(prefixes, list) else []:
         if not isinstance(p, dict):
             continue
-        s = (p.get("ipv4Prefix") or p.get("ipv6Prefix") or "").strip()
+        ipv4 = p.get("ipv4Prefix")
+        ipv6 = p.get("ipv6Prefix")
+        s = (ipv4 if isinstance(ipv4, str) else "").strip() or (ipv6 if isinstance(ipv6, str) else "").strip()
         if s:
             cidrs.append(s if "/" in s else s + ("/128" if ":" in s else "/32"))
     return cidrs

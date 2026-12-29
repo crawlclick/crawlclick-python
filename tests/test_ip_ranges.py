@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 
 import pytest
+from hypothesis import assume, given
+from hypothesis import strategies as st
 
 from crawlclick import TransportError
 from crawlclick.verify import IpRanges, Registry, normalize_ip, parse_published
@@ -166,3 +169,75 @@ def test_http_error_status_is_a_failed_fetch() -> None:
 def test_real_registry_range_sources_are_distinct_urls(registry: Registry) -> None:
     sources = registry.range_sources()
     assert len(sources) == len(set(sources)) and all(s.startswith("https://") for s in sources)
+
+
+def test_malformed_prefix_shapes_are_skipped() -> None:
+    assert parse_published('{"prefixes": 5}') == []
+    assert parse_published('{"prefixes": [{"ipv4Prefix": 1}]}') == []
+    assert parse_published('{"prefixes": "not-a-list"}') == []
+    assert parse_published('{"prefixes": {"ipv4Prefix": "198.51.100.0/24"}}') == []
+    assert parse_published('{"prefixes": [{"ipv4Prefix": 1, "ipv6Prefix": "2001:db8::/32"}]}') == [
+        "2001:db8::/32"
+    ]
+    assert parse_published('{"prefixes": [{"ipv4Prefix": "   ", "ipv6Prefix": "2001:db8::1"}]}') == [
+        "2001:db8::1/128"
+    ]
+
+
+@pytest.mark.parametrize("bad_body", ['{"prefixes": 5}', '{"prefixes": [{"ipv4Prefix": 1}]}'])
+def test_load_isolates_malformed_vendor_file(bad_body: str) -> None:
+    fake = FakeTransport(
+        {
+            "https://v.test/shared.json": response(200, bad_body),
+            "https://v.test/three.json": response(200, '{"prefixes":[{"ipv6Prefix":"2001:db8::/32"}]}'),
+        }
+    )
+    errors: list[tuple[str, str]] = []
+    ranges = IpRanges.load(_registry(), transport=fake, on_error=lambda u, e: errors.append((u, e)))
+    assert ranges.agent_ids() == ["three"]
+    assert ranges.check("three", "2001:db8::1") == "ip_range"
+    assert ranges.check("one", "198.51.100.1") == "no-evidence"
+    assert [e.url for e in ranges.errors] == ["https://v.test/shared.json"]
+    assert [u for u, _ in errors] == ["https://v.test/shared.json"]
+
+
+_JSON = st.recursive(
+    st.none() | st.booleans() | st.integers() | st.floats(allow_nan=True, allow_infinity=True) | st.text(),
+    lambda children: st.lists(children, max_size=5) | st.dictionaries(st.text(), children, max_size=5),
+    max_leaves=15,
+)
+_V4_NETWORKS = st.tuples(st.ip_addresses(v=4), st.integers(min_value=0, max_value=32)).map(
+    lambda pair: ipaddress.IPv4Network(f"{pair[0]}/{pair[1]}", strict=False)
+)
+_V6_NETWORKS = st.tuples(st.ip_addresses(v=6), st.integers(min_value=0, max_value=128)).map(
+    lambda pair: ipaddress.IPv6Network(f"{pair[0]}/{pair[1]}", strict=False)
+)
+
+
+@given(doc=_JSON)
+def test_parse_published_is_total_on_arbitrary_json(doc: object) -> None:
+    body = json.dumps(doc)
+    try:
+        result = parse_published(body)
+    except ValueError:
+        return
+    assert isinstance(result, list)
+    assert all(isinstance(entry, str) for entry in result)
+
+
+@given(net=st.one_of(_V4_NETWORKS, _V6_NETWORKS))
+def test_generated_cidr_contains_endpoints_only_inside(
+    net: ipaddress.IPv4Network | ipaddress.IPv6Network,
+) -> None:
+    first = net.network_address
+    last = net.broadcast_address
+    if isinstance(first, ipaddress.IPv6Address) and isinstance(last, ipaddress.IPv6Address):
+        assume(first.ipv4_mapped is None and last.ipv4_mapped is None)
+    ranges = IpRanges.from_cidrs({"a": [str(net)]})
+    assert ranges.contains("a", str(first)) is True
+    assert ranges.contains("a", str(last)) is True
+    max_int = (1 << net.max_prefixlen) - 1
+    if int(first) > 0:
+        assert ranges.contains("a", str(type(first)(int(first) - 1))) is False
+    if int(last) < max_int:
+        assert ranges.contains("a", str(type(last)(int(last) + 1))) is False
