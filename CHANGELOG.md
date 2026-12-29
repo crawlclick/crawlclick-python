@@ -5,6 +5,10 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
+### Added
+
+- README: a demo video of the SDK, by Mouhitha (#10).
+
 ### Fixed
 
 - `PartnerClient` rejects an empty or malformed `receipt_key_id` when it is created; new
