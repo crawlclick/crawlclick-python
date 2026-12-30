@@ -8,6 +8,8 @@ All notable changes to this package are recorded here. The format follows
 ### Fixed
 
 - `Retry-After` given as an HTTP date is honoured by `confirm` and `report` (#14).
+- `PartnerClient` rejects an empty or malformed `receipt_key_id` when it is created; new
+  `is_valid_key_id` helper (#11).
 
 ### Changed
 
