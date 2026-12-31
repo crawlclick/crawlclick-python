@@ -5,6 +5,10 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
+### Added
+
+- `crawlclick.partner.verify_receipt` checks a receipt signature against a public key, matching the TypeScript SDK (#12).
+
 ### Fixed
 
 - `PartnerClient` rejects an empty or malformed `receipt_key_id` when it is created; new

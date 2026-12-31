@@ -109,7 +109,9 @@ environment variables: `CRAWLCLICK_DECISION_URL`, `CRAWLCLICK_PARTNER_KEY` (`ccp
 Never ship any of them in an app or a browser.
 
 ```python
-from crawlclick.partner import PartnerClient, jsonl_serve_log, render
+from crawlclick.partner import (
+    PartnerClient, jsonl_serve_log, render, public_key_of, sign_receipt, verify_receipt,
+)
 
 client = PartnerClient.from_env(serve_log=jsonl_serve_log("crawlclick-serves.jsonl"))
 
@@ -135,10 +137,15 @@ if fill is not None:
 Generate a receipt key once, keep the seed secret, and send CrawlClick the public key and a key id:
 
 ```python
-from crawlclick.partner import generate_receipt_key
+from crawlclick.partner import generate_receipt_key, public_key_of, sign_receipt, verify_receipt
 
 pair = generate_receipt_key()
 print(pair.public_key)  # register this; store pair.seed in your secret manager as CRAWLCLICK_RECEIPT_KEY
+
+# Check a receipt signature against the public key you registered.
+decision_id = "ccx1.example.decision"
+signature = sign_receipt(decision_id, pair.seed)
+signature_is_valid = verify_receipt(pair.public_key, decision_id, signature)
 ```
 
 ## Advertisers: conversion postback

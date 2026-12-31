@@ -26,8 +26,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from ._b64 import b64url_decode, b64url_encode
 from ._http import HttpRequest, Transport, TransportError, default_transport, retry_after_seconds
@@ -48,6 +49,7 @@ __all__ = [
     "receipt_message",
     "render",
     "sign_receipt",
+    "verify_receipt",
 ]
 
 RECEIPT_PREFIX = "crawlclick-receipt-v1\n"
@@ -134,6 +136,32 @@ def receipt_message(decision_id: str) -> bytes:
 def sign_receipt(decision_id: str, key: str | bytes | Ed25519PrivateKey) -> str:
     """The unpadded base64url Ed25519 signature for a decision's receipt."""
     return b64url_encode(load_receipt_key(key).sign(receipt_message(decision_id)))
+
+
+def verify_receipt(public_key: str, decision_id: str, signature: str) -> bool:
+    """Return whether an unpadded base64url Ed25519 receipt signature is valid.
+
+    Invalid keys, malformed encodings and invalid signatures return ``False``; this helper never
+    raises for untrusted input.
+    """
+    try:
+        # A 32-byte public key encodes to 43 unpadded base64url characters; a 64-byte
+        # Ed25519 signature encodes to 86. Check the alphabet and lengths before decoding:
+        # the shared decoder is intentionally more permissive for configuration inputs.
+        if re.fullmatch(r"[A-Za-z0-9_-]{43}", public_key) is None:
+            return False
+        if re.fullmatch(r"[A-Za-z0-9_-]{86}", signature) is None:
+            return False
+        raw_key = b64url_decode(public_key)
+        raw_signature = b64url_decode(signature)
+        if len(raw_key) != 32 or len(raw_signature) != 64:
+            return False
+        Ed25519PublicKey.from_public_bytes(raw_key).verify(
+            raw_signature, receipt_message(decision_id)
+        )
+        return True
+    except (InvalidSignature, TypeError, ValueError):
+        return False
 
 
 # ---------------------------------------------------------------------------------------------
