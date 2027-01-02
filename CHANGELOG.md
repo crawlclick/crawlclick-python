@@ -7,6 +7,9 @@ All notable changes to this package are recorded here. The format follows
 
 ### Fixed
 
+- `parse_published` skips non-list `prefixes` and non-string prefix values instead of raising
+  `TypeError` or `AttributeError`, so one malformed range file does not abort `IpRanges.load` (#2).
+  Added Hypothesis property tests for the range and Web Bot Auth parsers.
 - `PartnerClient` rejects an empty or malformed `receipt_key_id` when it is created; new
   `is_valid_key_id` helper (#11).
 
