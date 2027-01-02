@@ -6,7 +6,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from crawlclick import TransportError
-from crawlclick._b64 import b64url_decode
+from crawlclick._b64 import b64url_decode, b64url_encode
 from crawlclick.partner import (
     Fill,
     PartnerClient,
@@ -17,6 +17,7 @@ from crawlclick.partner import (
     receipt_message,
     render,
     sign_receipt,
+    verify_receipt,
 )
 
 from .conftest import FakeClock, FakeTransport, response
@@ -69,6 +70,28 @@ def client(
 def test_published_test_vector() -> None:
     assert public_key_of(ZERO_SEED) == ZERO_PUBLIC
     assert sign_receipt(VECTOR_ID, ZERO_SEED) == VECTOR_SIG
+
+
+def test_verify_receipt_accepts_the_published_test_vector() -> None:
+    assert verify_receipt(ZERO_PUBLIC, VECTOR_ID, VECTOR_SIG) is True
+
+
+def test_verify_receipt_rejects_a_different_decision_id() -> None:
+    assert verify_receipt(ZERO_PUBLIC, VECTOR_ID + "x", VECTOR_SIG) is False
+
+
+def test_verify_receipt_rejects_padded_public_key() -> None:
+    assert verify_receipt(ZERO_PUBLIC + "=", VECTOR_ID, VECTOR_SIG) is False
+
+
+def test_verify_receipt_rejects_a_63_byte_signature() -> None:
+    short_signature = b64url_encode(b"\x00" * 63)
+    assert verify_receipt(ZERO_PUBLIC, VECTOR_ID, short_signature) is False
+
+
+def test_verify_receipt_rejects_malformed_keys_and_signatures() -> None:
+    assert verify_receipt("not-a-key", VECTOR_ID, VECTOR_SIG) is False
+    assert verify_receipt(ZERO_PUBLIC, VECTOR_ID, "not-a-signature") is False
 
 
 def test_receipt_message_is_the_documented_34_bytes() -> None:
