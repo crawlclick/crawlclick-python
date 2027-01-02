@@ -12,6 +12,19 @@ tested library. Every route, header, field and retry rule follows those pages an
 own contracts; when the two differ, the docs and the API win, so please
 [open an issue](https://github.com/crawlclick/crawlclick-python/issues).
 
+## Demo
+
+[![CrawlClick Python SDK demo](https://img.youtube.com/vi/3Wfw8vfqdA8/hqdefault.jpg)](https://youtu.be/3Wfw8vfqdA8)
+
+Demo by [Mouhitha](https://github.com/Mouhitha), recorded with `crawlclick 0.1.0` (`main`, commit `d52bb15`):
+
+- **0:00** Installing from GitHub
+- **0:24** Registry and IP ranges: a spoofed `GPTBot` claim from `203.0.113.9` (`refuted`) vs. `4.227.36.1` (`ip_range`)
+- **1:38** Forward-confirmed reverse DNS for Googlebot (`66.249.66.1`)
+- **2:21** Publisher edge check: `crawler`, `human` and `ready`
+
+## Install
+
 ```bash
 pip install "crawlclick @ git+https://github.com/crawlclick/crawlclick-python"
 ```
