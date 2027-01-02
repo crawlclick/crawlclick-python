@@ -7,6 +7,7 @@ All notable changes to this package are recorded here. The format follows
 
 ### Fixed
 
+- `Retry-After` given as an HTTP date is honoured by `confirm` and `report` (#14).
 - `parse_published` skips non-list `prefixes` and non-string prefix values instead of raising
   `TypeError` or `AttributeError`, so one malformed range file does not abort `IpRanges.load` (#2).
   Added Hypothesis property tests for the range and Web Bot Auth parsers.
